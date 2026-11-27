@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hệ Thống Quản Lý Thuê Xe IoT</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+      :root {
+        --bg: #0b1120;
+        --card: #1e293b;
+        --border: #334155;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --demo-accent: #8b5cf6;
+      }
+      * {
+        box-sizing: border-box;
+        font-family: "Segoe UI", system-ui, sans-serif;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        margin: 0;
+        padding: 18px;
+        display: flex;
+        justify-content: center;
+      }
+      .container {
+        width: 100%;
+        max-width: 960px;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 14px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .badges {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .badge {
+        padding: 5px 11px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      .badge.online {
+        background: rgba(16, 185, 129, 0.15);
+        color: var(--success);
+        border: 1px solid var(--success);
+      }
+      .badge.offline {
+        background: rgba(239, 68, 68, 0.15);
+        color: var(--danger);
+        border: 1px solid var(--danger);
+      }
+      .badge.demo {
+        background: rgba(245, 158, 11, 0.15);
+        color: var(--warning);
+        border: 1px solid var(--warning);
+      }
+
+      .alert-banner {
+        background: var(--danger);
+        color: white;
+        padding: 14px;
+        border-radius: 10px;
+        margin-bottom: 18px;
+        font-weight: bold;
+        text-align: center;
+        display: none;
+        animation: blink 1.2s infinite;
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.65;
+        }
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+      .card {
+        background: var(--card);
+        padding: 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+      }
+      .card-title {
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        font-weight: 700;
+      }
+      .card-value {
+        font-size: 1.8rem;
+        font-weight: 700;
+      }
+      .sub-text {
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+
+      .panel {
+        background: var(--card);
+        padding: 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        margin-bottom: 18px;
+      }
+
+      /* O DEMO RIENG BIET */
+      .demo-panel {
+        background: linear-gradient(145deg, #1e1b4b 0%, #1e293b 100%);
+        padding: 20px;
+        border-radius: 12px;
+        border: 2px dashed var(--demo-accent);
+        margin-bottom: 18px;
+      }
+      .demo-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .demo-title {
+        color: #c4b5fd;
+        font-size: 0.95rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .demo-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr;
+        gap: 16px;
+      }
+      @media (max-width: 720px) {
+        .demo-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .demo-box {
+        background: rgba(15, 23, 42, 0.7);
+        padding: 15px;
+        border-radius: 10px;
+        border: 1px solid rgba(139, 92, 246, 0.3);
+      }
+      .demo-box-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #e2e8f0;
+        margin-bottom: 10px;
+        display: block;
+      }
+
+      .pkg-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin: 12px 0;
+      }
+      @media (max-width: 600px) {
+        .pkg-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      button {
+        cursor: pointer;
+        border: none;
+        border-radius: 8px;
+        padding: 12px;
+        font-weight: 600;
+        font-size: 0.92rem;
+        transition: 0.2s;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .pkg-btn {
+        background: #0f172a;
+        color: var(--text);
+        border: 2px solid var(--border);
+      }
+      .pkg-btn.active {
+        border-color: var(--primary);
+        background: rgba(59, 130, 246, 0.2);
+        color: #60a5fa;
+      }
+
+      .action-row {
+        display: flex;
+        gap: 12px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .btn-rent {
+        background: var(--success);
+        color: white;
+        flex: 1;
+      }
+      .btn-return {
+        background: var(--warning);
+        color: #0f172a;
+        flex: 1;
+      }
+
+      /* Nut trong o Demo */
+      .btn-net {
+        width: 100%;
+        padding: 14px;
+        font-size: 0.95rem;
+        background: #334155;
+        color: white;
+        border: 1px solid #475569;
+      }
+      .btn-net.lost {
+        background: var(--danger);
+        border-color: #fca5a5;
+        animation: blink 1.5s infinite;
+      }
+
+      .mode-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .mode-btn {
+        flex: 1;
+        padding: 8px;
+        font-size: 0.8rem;
+        background: #1e293b;
+        color: var(--muted);
+        border: 1px solid var(--border);
+      }
+      .mode-btn.active {
+        background: var(--demo-accent);
+        color: white;
+        border-color: #a78bfa;
+      }
+
+      .slider-wrap {
+        margin-top: 8px;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--demo-accent);
+        height: 8px;
+        cursor: pointer;
+      }
+      .slider-info {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.85rem;
+        margin-top: 6px;
+        color: #cbd5e1;
+      }
+      .preset-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .preset-btn {
+        flex: 1;
+        padding: 7px;
+        font-size: 0.8rem;
+        background: #1e293b;
+        color: #e2e8f0;
+        border: 1px solid var(--border);
+      }
+      .preset-btn:hover {
+        border-color: var(--demo-accent);
+      }
+
+      .led-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 0.85rem;
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #475569;
+      }
+      .dot.green {
+        background: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+      }
+      .dot.yellow {
+        background: #eab308;
+        box-shadow: 0 0 8px #eab308;
+      }
+      .dot.red {
+        background: #ef4444;
+        box-shadow: 0 0 8px #ef4444;
+      }
+
+      .log-box {
+        background: #0f172a;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        height: 115px;
+        overflow-y: auto;
+        font-family: monospace;
+        font-size: 0.82rem;
+        color: #cbd5e1;
+      }
+      .log-item {
+        margin-bottom: 4px;
+        border-bottom: 1px dashed #1e293b;
+        padding-bottom: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <h2 style="margin: 0">HỆ THỐNG QUẢN LÝ THUÊ XE</h2>
+          <small style="color: var(--muted)"
+            >Mã thiết bị: <strong id="maXe">XE_01</strong> | Điều khiển
+            Real-time</small
+          >
+        </div>
+        <div class="badges">
+          <span id="demoBadge" class="badge demo" style="display: none"
+            >ĐẾM NHANH (1s = 1p)</span
+          >
+          <span id="connStatus" class="badge offline">Đang kết nối...</span>
+        </div>
+      </div>
+
+      <div id="alertBanner" class="alert-banner"></div>
+
+      <!-- 3 THE THONG TIN CHINH -->
+      <div class="grid">
+        <div class="card">
+          <div class="card-title">Trạng thái xe</div>
+          <div
+            class="card-value"
+            id="trangThaiText"
+            style="color: var(--success)"
+          >
+            SẴN SÀNG
+          </div>
+          <div class="sub-text" id="vungText">
+            Vùng phủ sóng: Trong vùng Wi-Fi
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Thời gian còn lại</div>
+          <div class="card-value" id="thoiGianText">00:00:00</div>
+          <div class="sub-text">
+            Tiền phiên thuê: <strong id="tienText">0 VND</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Cường độ sóng Wi-Fi</div>
+          <div class="card-value">
+            <span id="rssiText">--</span>
+            <small style="font-size: 1rem">dBm</small>
+          </div>
+          <div class="led-indicator">
+            <span class="dot" id="ledDot"></span>
+            <span id="mucText">Chưa có tín hiệu</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BANG DIEU KHIEN THUE XE -->
+      <div class="panel">
+        <div class="card-title">Điều khiển phiên thuê xe</div>
+        <div class="pkg-grid">
+          <button class="pkg-btn active" onclick="chonGoi(5000, this)">
+            5.000đ<br /><small>30 phút</small>
+          </button>
+          <button class="pkg-btn" onclick="chonGoi(10000, this)">
+            10.000đ<br /><small>60 phút</small>
+          </button>
+          <button class="pkg-btn" onclick="chonGoi(15000, this)">
+            15.000đ<br /><small>90 phút</small>
+          </button>
+          <button class="pkg-btn" onclick="chonGoi(20000, this)">
+            20.000đ<br /><small>120 phút</small>
+          </button>
+        </div>
+
+        <div class="action-row">
+          <button
+            id="btnRent"
+            class="btn-rent"
+            onclick="guiLenh('THUE', goiDaChon)"
+          >
+            BẮT ĐẦU PHIÊN THUÊ
+          </button>
+          <button id="btnReturn" class="btn-return" onclick="guiLenh('TRA', 0)">
+            XÁC NHẬN TRẢ XE
+          </button>
+        </div>
+      </div>
+
+      <!-- O RIENG BIET: DIEU KHIEN TINH NANG DEMO -->
+      <div class="demo-panel">
+        <div class="demo-header">
+          <div class="demo-title">
+            🛠️ Bảng Điều Khiển Tính Năng Demo & Mô Phỏng
+          </div>
+          <small style="color: #a78bfa" id="nguonRssiLabel"
+            >Nguồn sóng: Wi-Fi thực tế</small
+          >
+        </div>
+
+        <div class="demo-grid">
+          <!-- Cot 1: Ngat ket noi mang -->
+          <div class="demo-box">
+            <span class="demo-box-label">1. Mô phỏng vùng phủ sóng mạng</span>
+            <button id="btnSimLost" class="btn-net" onclick="toggleMatSong()">
+              📶 Mạng bình thường (Nhấn để ngắt mạng)
+            </button>
+            <p
+              style="
+                font-size: 0.78rem;
+                color: var(--muted);
+                margin: 10px 0 0 0;
+                line-height: 1.4;
+              "
+            >
+              * Giả lập xe chạy ra khỏi vùng phủ sóng Wi-Fi. Sau 5 giây còi
+              Buzzer (2000Hz) sẽ hú và bật cảnh báo đỏ.
+            </p>
+          </div>
+
+          <!-- Cot 2: Dieu chinh khoang cach / Cuong do song -->
+          <div class="demo-box">
+            <span class="demo-box-label"
+              >2. Điều chỉnh khoảng cách & Cường độ sóng</span
+            >
+
+            <div class="mode-tabs">
+              <button
+                id="modeReal"
+                class="mode-btn active"
+                onclick="doiNguonRSSI(0)"
+              >
+                Sóng Wi-Fi thật
+              </button>
+              <button id="modePot" class="mode-btn" onclick="doiNguonRSSI(1)">
+                Biến trở mạch
+              </button>
+              <button id="modeWeb" class="mode-btn" onclick="doiNguonRSSI(2)">
+                Kéo trên Web
+              </button>
+            </div>
+
+            <div class="slider-wrap">
+              <input
+                type="range"
+                id="rssiSlider"
+                min="-95"
+                max="-35"
+                value="-50"
+                oninput="capNhatNhanKhoangCach(this.value)"
+                onchange="guiKhoangCach(this.value)"
+              />
+              <div class="slider-info">
+                <span
+                  >Khoảng cách:
+                  <strong id="distText" style="color: #c4b5fd"
+                    >~5 mét (Gần)</strong
+                  ></span
+                >
+                <span
+                  >Mức sóng: <strong id="sliderRssiVal">-50 dBm</strong></span
+                >
+              </div>
+            </div>
+
+            <div class="preset-row">
+              <button class="preset-btn" onclick="datMucNhanh(-45)">
+                🟢 Gần (~2m)
+              </button>
+              <button class="preset-btn" onclick="datMucNhanh(-68)">
+                🟡 Vừa (~25m)
+              </button>
+              <button class="preset-btn" onclick="datMucNhanh(-85)">
+                🔴 Xa (~70m)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NHAT KY -->
+      <div class="panel">
+        <div class="card-title">Nhật ký hoạt động</div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+
+    <script>
+      const TOPIC_STATUS = "phucdt/iot/xe_01/status";
+      const TOPIC_CMD = "phucdt/iot/xe_01/cmd";
+
+      let goiDaChon = 5000;
+      let trangThaiMatSong = false;
+      let trangThaiCu = -1;
+
+      function ghiLog(noiDung) {
+        const box = document.getElementById("logBox");
+        const time = new Date().toLocaleTimeString("vi-VN");
+        const div = document.createElement("div");
+        div.className = "log-item";
+        div.textContent = `[${time}] ${noiDung}`;
+        box.prepend(div);
+      }
+
+      const client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+        clientId: "web_dash_" + Math.random().toString(16).substr(2, 8),
+      });
+
+      client.on("connect", () => {
+        const badge = document.getElementById("connStatus");
+        badge.textContent = "Đã kết nối ESP32";
+        badge.className = "badge online";
+        client.subscribe(TOPIC_STATUS);
+        guiLenh("SYNC", 0);
+        ghiLog("Kết nối thành công tới thiết bị ESP32.");
+      });
+
+      client.on("close", () => {
+        const badge = document.getElementById("connStatus");
+        badge.textContent = "Mất kết nối";
+        badge.className = "badge offline";
+      });
+
+      client.on("message", (topic, message) => {
+        if (topic === TOPIC_STATUS) {
+          try {
+            capNhatGiaoDien(JSON.parse(message.toString()));
+          } catch (e) {}
+        }
+      });
+
+      function chonGoi(tien, btn) {
+        goiDaChon = tien;
+        document
+          .querySelectorAll(".pkg-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+
+      function guiLenh(action, value) {
+        if (!client.connected) return alert("Chưa kết nối tới thiết bị!");
+        client.publish(
+          TOPIC_CMD,
+          JSON.stringify({ action, value: Number(value) }),
+        );
+      }
+
+      // --- CAC HAM TRONG O DEMO ---
+      function toggleMatSong() {
+        trangThaiMatSong = !trangThaiMatSong;
+        guiLenh("SIM_LOST", trangThaiMatSong ? 1 : 0);
+        ghiLog(
+          trangThaiMatSong
+            ? "[DEMO] Đã ngắt kết nối mạng (Ra ngoài vùng Wi-Fi)."
+            : "[DEMO] Đã khôi phục kết nối mạng.",
+        );
+      }
+
+      function doiNguonRSSI(mode) {
+        guiLenh("SET_RSSI_MODE", mode);
+        const ten =
+          mode === 0
+            ? "Sóng Wi-Fi thật"
+            : mode === 1
+              ? "Biến trở trên mạch"
+              : "Thanh kéo trên Web";
+        ghiLog(`[DEMO] Chuyển nguồn đo sóng sang: ${ten}.`);
+      }
+
+      function capNhatNhanKhoangCach(val) {
+        const rssi = Number(val);
+        document.getElementById("sliderRssiVal").textContent = `${rssi} dBm`;
+        // Quy doi uoc luong khoang cach tu RSSI (-35dBm ~ 1m, -95dBm ~ 100m)
+        const met = Math.round(Math.pow(10, (-35 - rssi) / 30));
+        let muc =
+          rssi >= -60 ? "Gần - Mạnh" : rssi >= -75 ? "Trung bình" : "Xa - Yếu";
+        document.getElementById("distText").textContent =
+          `~${met} mét (${muc})`;
+      }
+
+      function guiKhoangCach(val) {
+        capNhatNhanKhoangCach(val);
+        guiLenh("SET_RSSI_VAL", val);
+        ghiLog(`[DEMO] Điều chỉnh khoảng cách giả lập: ${val} dBm.`);
+      }
+
+      function datMucNhanh(rssiVal) {
+        const slider = document.getElementById("rssiSlider");
+        slider.value = rssiVal;
+        guiKhoangCach(rssiVal);
+      }
+
+      // --- CAP NHAT GIAO DIEN TU ESP32 ---
+      function capNhatGiaoDien(d) {
+        document.getElementById("maXe").textContent = d.maXe || "XE_01";
+        document.getElementById("rssiText").textContent = d.rssi;
+        document.getElementById("tienText").textContent =
+          d.tien.toLocaleString("vi-VN") + " VND";
+        document.getElementById("demoBadge").style.display =
+          d.demo === 1 ? "inline-block" : "none";
+
+        if (trangThaiCu !== -1 && trangThaiCu !== d.trangThai) {
+          if (d.trangThai === 1)
+            ghiLog(
+              `Bắt đầu phiên thuê (${d.tien.toLocaleString("vi-VN")} VND).`,
+            );
+          if (d.trangThai === 2) ghiLog("CẢNH BÁO: Phiên thuê đã QUÁ HẠN!");
+          if (d.trangThai === 0) ghiLog("Đã xác nhận trả xe -> SẴN SÀNG.");
+        }
+        trangThaiCu = d.trangThai;
+
+        const stEl = document.getElementById("trangThaiText");
+        const btnRent = document.getElementById("btnRent");
+        const btnReturn = document.getElementById("btnReturn");
+
+        if (d.trangThai === 0) {
+          stEl.textContent = "SẴN SÀNG";
+          stEl.style.color = "var(--success)";
+          btnRent.disabled = false;
+          btnReturn.disabled = true;
+        } else if (d.trangThai === 1) {
+          stEl.textContent = "ĐANG THUÊ";
+          stEl.style.color = "var(--primary)";
+          btnRent.disabled = true;
+          btnReturn.disabled = false;
+        } else {
+          stEl.textContent = "QUÁ HẠN";
+          stEl.style.color = "var(--danger)";
+          btnRent.disabled = true;
+          btnReturn.disabled = false;
+        }
+
+        const h = String(Math.floor(d.giay / 3600)).padStart(2, "0");
+        const m = String(Math.floor((d.giay % 3600) / 60)).padStart(2, "0");
+        const s = String(d.giay % 60).padStart(2, "0");
+        document.getElementById("thoiGianText").textContent = `${h}:${m}:${s}`;
+
+        // Cap nhat nut ngat mang trong o Demo
+        trangThaiMatSong = d.giaLap === 1;
+        const btnSim = document.getElementById("btnSimLost");
+        if (trangThaiMatSong) {
+          btnSim.textContent = "🚫 ĐANG NGẮT MẠNG (Nhấn để khôi phục kết nối)";
+          btnSim.className = "btn-net lost";
+        } else {
+          btnSim.textContent = "📶 Mạng bình thường (Nhấn để ngắt mạng)";
+          btnSim.className = "btn-net";
+        }
+
+        // Cap nhat tab nguon RSSI trong o Demo
+        document.getElementById("modeReal").className =
+          d.nguonRSSI === 0 ? "mode-btn active" : "mode-btn";
+        document.getElementById("modePot").className =
+          d.nguonRSSI === 1 ? "mode-btn active" : "mode-btn";
+        document.getElementById("modeWeb").className =
+          d.nguonRSSI === 2 ? "mode-btn active" : "mode-btn";
+        const labels = [
+          "Wi-Fi thực tế",
+          "Biến trở phần cứng",
+          "Giả lập từ Web",
+        ];
+        document.getElementById("nguonRssiLabel").textContent =
+          "Nguồn sóng: " + (labels[d.nguonRSSI] || "Wi-Fi");
+
+        const vungEl = document.getElementById("vungText");
+        vungEl.textContent =
+          d.vung === 1
+            ? "Vùng phủ sóng: Trong vùng Wi-Fi"
+            : "Vùng phủ sóng: MẤT TÍN HIỆU";
+        vungEl.style.color = d.vung === 1 ? "var(--muted)" : "var(--danger)";
+
+        const dot = document.getElementById("ledDot");
+        const mucText = document.getElementById("mucText");
+        dot.className = "dot";
+        if (d.muc === 3) {
+          dot.classList.add("green");
+          mucText.textContent = "LED Xanh - Tín hiệu mạnh";
+        } else if (d.muc === 2) {
+          dot.classList.add("yellow");
+          mucText.textContent = "LED Vàng - Tín hiệu trung bình";
+        } else if (d.muc === 1) {
+          dot.classList.add("red");
+          mucText.textContent = "LED Đỏ - Tín hiệu yếu";
+        } else {
+          dot.classList.add("red");
+          mucText.textContent = "LED Đỏ nhấp nháy - Mất sóng";
+        }
+
+        const banner = document.getElementById("alertBanner");
+        if (d.canhBao > 0) {
+          let msg = [];
+          if (d.canhBao & 2) msg.push("XE ĐÃ QUÁ HẠN THUÊ");
+          if (d.canhBao & 1) msg.push("MẤT KẾT NỐI MẠNG QUÁ 5 GIÂY");
+          banner.textContent = "CẢNH BÁO: " + msg.join(" & ");
+          banner.style.display = "block";
+        } else {
+          banner.style.display = "none";
+        }
+      }
+    </script>
+  </body>
+</html>
